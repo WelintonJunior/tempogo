@@ -33,15 +33,8 @@ func GetSqlConfig() SqlConfig {
 func NewSqlDbConnection(sqlConfig SqlConfig) (*gorm.DB, error) {
 	var err error
 
-	var (
-		db_host = os.Getenv("DB_HOST")
-		db_user = os.Getenv("DB_USER")
-		db_pass = os.Getenv("DB_PASS")
-		db_name = os.Getenv("DB_NAME")
-		db_port = os.Getenv("DB_PORT")
-	)
-
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=America/Sao_Paulo", db_host, db_user, db_pass, db_name, db_port)
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=America/Sao_Paulo",
+		sqlConfig.Host, sqlConfig.User, sqlConfig.Password, sqlConfig.DbName, sqlConfig.Port)
 	Db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
 
 	if err != nil {
