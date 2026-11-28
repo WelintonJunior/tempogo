@@ -20,7 +20,7 @@ import (
 
 	"github.com/WelintonJunior/tempogo/domain"
 	infraestructure "github.com/WelintonJunior/tempogo/infraestructure/postgres"
-	repositories "github.com/WelintonJunior/tempogo/respositories"
+	repositories "github.com/WelintonJunior/tempogo/repositories"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"

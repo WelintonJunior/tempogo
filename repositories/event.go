@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/WelintonJunior/tempogo/domain"
 	"gorm.io/gorm"
@@ -32,20 +31,20 @@ func (r *EventRepository) Append(
 		return nil
 	}
 
-	models := make([]domain.Event, len(events))
-	for i, ev := range events {
-		want := expectedLastID + int64(i) + 1
-		if ev.WorkflowID != workflowID || ev.ID != want {
-			return fmt.Errorf("%w: evento na posição %d deveria ter ID %d", ErrInvalidSequence, i, want)
-		}
-		models[i] = domain.Event{
-			WorkflowID: ev.WorkflowID,
-			ID:         ev.ID,
-			Type:       ev.Type,
-			Timestamp:  ev.Timestamp,
-			Payload:    ev.Payload,
-		}
-	}
+	// models := make([]domain.Event, len(events))
+	// for i, ev := range events {
+	// 	want := expectedLastID + int64(i) + 1
+	// 	if ev.WorkflowID != workflowID || ev.ID != want {
+	// 		return fmt.Errorf("%w: evento na posição %d deveria ter ID %d", ErrInvalidSequence, i, want)
+	// 	}
+	// 	models[i] = domain.Event{
+	// 		WorkflowID: ev.WorkflowID,
+	// 		ID:         ev.ID,
+	// 		Type:       ev.Type,
+	// 		Timestamp:  ev.Timestamp,
+	// 		Payload:    ev.Payload,
+	// 	}
+	// }
 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var last int64
@@ -60,7 +59,7 @@ func (r *EventRepository) Append(
 			return ErrConcurrentWrite
 		}
 
-		if err := tx.Create(&models).Error; err != nil {
+		if err := tx.Create(&events).Error; err != nil {
 			// dois escritores passaram na checagem ao mesmo tempo: a chave primária barra um deles
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
 				return ErrConcurrentWrite
