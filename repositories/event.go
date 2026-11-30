@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/WelintonJunior/tempogo/domain"
 	"gorm.io/gorm"
@@ -21,6 +22,13 @@ func NewEventRepository(db *gorm.DB) *EventRepository {
 	return &EventRepository{db: db}
 }
 
+// WithTx devolve um repositório que usa a transação informada.
+// Assim o service junta várias operações (workflow + evento + tarefa) em uma só transação.
+// O Append abaixo, quando chamado dentro de uma transação, vira um savepoint (o GORM faz isso sozinho).
+func (r *EventRepository) WithTx(tx *gorm.DB) *EventRepository {
+	return &EventRepository{db: tx}
+}
+
 func (r *EventRepository) Append(
 	ctx context.Context,
 	workflowID int64,
@@ -31,20 +39,13 @@ func (r *EventRepository) Append(
 		return nil
 	}
 
-	// models := make([]domain.Event, len(events))
-	// for i, ev := range events {
-	// 	want := expectedLastID + int64(i) + 1
-	// 	if ev.WorkflowID != workflowID || ev.ID != want {
-	// 		return fmt.Errorf("%w: evento na posição %d deveria ter ID %d", ErrInvalidSequence, i, want)
-	// 	}
-	// 	models[i] = domain.Event{
-	// 		WorkflowID: ev.WorkflowID,
-	// 		ID:         ev.ID,
-	// 		Type:       ev.Type,
-	// 		Timestamp:  ev.Timestamp,
-	// 		Payload:    ev.Payload,
-	// 	}
-	// }
+	// IDs precisam ser consecutivos a partir do último conhecido, todos do mesmo workflow
+	for i, ev := range events {
+		want := expectedLastID + int64(i) + 1
+		if ev.WorkflowID != workflowID || ev.ID != want {
+			return fmt.Errorf("%w: evento na posição %d deveria ter ID %d", ErrInvalidSequence, i, want)
+		}
+	}
 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var last int64

@@ -9,7 +9,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/WelintonJunior/tempogo/controllers"
 	infraestructure "github.com/WelintonJunior/tempogo/infraestructure/postgres"
+	"github.com/WelintonJunior/tempogo/services"
 	"github.com/WelintonJunior/tempogo/utils"
 	"github.com/gofiber/fiber/v3"
 	"github.com/spf13/cobra"
@@ -52,11 +54,17 @@ var initApiServerCmd = &cobra.Command{
 func InitApiServer(ctx context.Context, wg *sync.WaitGroup) {
 	app := fiber.New()
 
-	_, err := infraestructure.NewSqlDbConnection(infraestructure.GetSqlConfig())
+	db, err := infraestructure.NewSqlDbConnection(infraestructure.GetSqlConfig())
 
 	if err != nil {
 		log.Fatalf("Erro ao iniciar conexão com banco de dados: %v", err)
 	}
+
+	workflowService := services.NewWorkflowService(db)
+	workflowController := controllers.NewWorkflowController(workflowService)
+
+	v1 := app.Group("/v1")
+	v1.Post("/workflows", workflowController.StartWorkflow())
 
 	if err := app.Listen(":3000"); err != nil {
 		log.Fatalf("Erro ao iniciar o servidor: %v", err)

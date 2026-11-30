@@ -14,19 +14,12 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/WelintonJunior/tempogo/domain"
-	infraestructure "github.com/WelintonJunior/tempogo/infraestructure/postgres"
 	repositories "github.com/WelintonJunior/tempogo/repositories"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
-	gormpg "gorm.io/driver/postgres"
+	"github.com/WelintonJunior/tempogo/testutil"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 var testDB *gorm.DB
@@ -37,61 +30,28 @@ func TestMain(m *testing.M) {
 
 // run sobe UM container Postgres para todos os testes do pacote.
 func run(m *testing.M) int {
-	ctx := context.Background()
-
-	container, err := tcpostgres.Run(ctx, "postgres:16-alpine",
-		tcpostgres.WithDatabase("tempogo_test"),
-		tcpostgres.WithUsername("test"),
-		tcpostgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(90*time.Second),
-		),
-	)
+	db, terminate, err := testutil.StartPostgres(context.Background())
 	if err != nil {
-		log.Printf("não consegui subir o Postgres (o Docker está rodando?): %v", err)
+		log.Print(err)
 		return 1
 	}
-	defer func() { _ = testcontainers.TerminateContainer(container) }()
+	defer terminate()
 
-	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		log.Printf("connection string: %v", err)
-		return 1
-	}
-
-	testDB, err = gorm.Open(gormpg.Open(dsn), &gorm.Config{
-		TranslateError: true, // necessário para gorm.ErrDuplicatedKey
-		Logger:         logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		log.Printf("gorm.Open: %v", err)
-		return 1
-	}
-
-	// usa o MESMO serviço de migrate do projeto: se ele quebrar, o teste quebra junto
-	migrateSvc, err := infraestructure.NewPostgresMigrateService(testDB)
-	if err != nil {
-		log.Printf("NewPostgresMigrateService: %v", err)
-		return 1
-	}
-	if err := migrateSvc.MigrateApply(); err != nil {
-		log.Printf("MigrateApply: %v", err)
-		return 1
-	}
-
+	testDB = db
 	return m.Run()
 }
 
 // ---------- helpers ----------
 
-var workflowSeq atomic.Int64
-
-// Cada teste usa um workflow_id próprio, então um não interfere no outro.
+// Cada teste cria o SEU workflow, então um não interfere no outro.
+// (events.workflow_id tem chave estrangeira para workflows, então o workflow precisa existir.)
 func newWorkflowID(t *testing.T) int64 {
 	t.Helper()
-	return workflowSeq.Add(1)
+	wf := domain.Workflow{Type: "TesteWorkflow", Status: domain.WorkflowStatusRunning}
+	if err := testDB.Create(&wf).Error; err != nil {
+		t.Fatal(err)
+	}
+	return wf.ID
 }
 
 // makeEvents cria n eventos com IDs sequenciais a partir de firstID.
