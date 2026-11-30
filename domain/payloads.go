@@ -7,6 +7,7 @@ import (
 
 type WorkflowStartedPayload struct {
 	WorkflowType string          `json:"workflow_type"`
+	WorkflowKey  string          `json:"workflow_key"`
 	Input        json.RawMessage `json:"input"`
 }
 
